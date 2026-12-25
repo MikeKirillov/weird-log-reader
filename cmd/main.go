@@ -12,6 +12,8 @@ import (
 const (
 	inputPath       = "../.resources/input.csv"
 	outHTMLTemplate = ".resources/result.html"
+	bom             = "\ufeff"
+	layout          = "2006-01-02 15:04:05.000"
 )
 
 func main() {
@@ -45,7 +47,7 @@ func main() {
 	// It helps to get concrete value by its index and map to LogEntry header's struct later.
 	col := make(map[string]int, len(rows))
 	for i, h := range rows[0] {
-		header := strings.TrimSpace(strings.TrimPrefix(h, "\ufeff"))
+		header := strings.TrimSpace(strings.TrimPrefix(h, bom))
 		col[header] = i
 	}
 
@@ -63,7 +65,7 @@ func main() {
 		// Parse timestamp: "2026-11-13 10:41:14.907".
 		var ts time.Time
 		if rawDateTime := get("serverEventDateTime"); rawDateTime != "" {
-			ts, err = time.Parse("2006-01-02 15:04:05.000", get("serverEventDateTime"))
+			ts, err = time.Parse(layout, get("serverEventDateTime"))
 			if err != nil {
 				log.Printf("row %d: invalid timestamp %q: %v", i+2, get("serverEventDateTime"), err)
 			}
@@ -79,7 +81,9 @@ func main() {
 		}
 
 		// Replace literal "\r" text in log payloads with actual newlines for cleaner <pre> rendering.
-		rsMsg := strings.ReplaceAll(get("rsMessage"), `\r`, "\n")
+		getClean := func(name string) string {
+			return strings.ReplaceAll(get(name), `\r`, "\n")
+		}
 
 		entries = append(entries, LogEntry{
 			ServerEventDateTime: ts,
@@ -97,8 +101,8 @@ func main() {
 			ExecutionTimeLong:   execTime,
 			SessionID:           get("sessionId"),
 			Message:             get("message"),
-			RqMessage:           get("rqMessage"),
-			RsMessage:           rsMsg,
+			RqMessage:           getClean("rqMessage"),
+			RsMessage:           getClean("rsMessage"),
 			StackTrace:          get("stackTrace"),
 		})
 	}
